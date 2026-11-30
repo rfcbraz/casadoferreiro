@@ -2,10 +2,10 @@
 const express = require('express');
 const prisma = require('../lib/prisma');
 const { requireAuth } = require('../middleware/auth');
-const { normalizeParty, validateParty, calculateQuote } = require('../lib/pricing');
+const { normalizeParty, validateParty, calculateQuote, lowestNightlyPrice } = require('../lib/pricing');
 const { loadPricing } = require('../lib/priceRules');
 const { publicRoom } = require('../lib/publicRoom');
-const { MAXIMUM_STAY_NIGHTS } = require('../lib/reservationRules');
+const { MAXIMUM_STAY_NIGHTS, getPortugalToday } = require('../lib/reservationRules');
 const { syncExternalCalendars } = require('../services/ical');
 const router = express.Router();
 
@@ -18,7 +18,24 @@ router.get('/', async (req, res, next) => {
       where: { isActive: true },
       orderBy: { pricePerNight: 'asc' },
     });
-    res.json(rooms.map(publicRoom));
+    // "Desde X € / noite" para 2 adultos: noite mais barata dos próximos 12 meses com reservas abertas
+    const from = getPortugalToday();
+    const yearAhead = new Date(`${from}T00:00:00Z`);
+    yearAhead.setUTCDate(yearAhead.getUTCDate() + 365);
+    const withPrices = await Promise.all(rooms.map(async room => {
+      let to = yearAhead;
+      if (room.bookableUntil) {
+        const afterLast = new Date(room.bookableUntil);
+        afterLast.setUTCDate(afterLast.getUTCDate() + 1);
+        if (afterLast < to) to = afterLast;
+      }
+      const toKey = to.toISOString().slice(0, 10);
+      if (toKey <= from) return { ...publicRoom(room), fromPrice: null };
+      const { rules } = await loadPricing(prisma, room.id, from, toKey);
+      const fromPrice = lowestNightlyPrice(room, rules, from, toKey, normalizeParty({ adults: Math.min(2, room.capacity) }));
+      return { ...publicRoom(room), fromPrice };
+    }));
+    res.json(withPrices);
   } catch (err) { next(err); }
 });
 

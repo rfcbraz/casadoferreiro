@@ -112,9 +112,8 @@ function priceRows(reservation, locale = 'pt') {
   const t = emailText(locale);
   const quote = reservation.priceBreakdown;
   if (!quote) return '';
-  const rows = [boxRow(t.accommodation, euros(quote.accommodation))];
-  if (quote.guestAdjustment > 0) rows.push(boxRow(t.extraGuests, `+${euros(quote.guestAdjustment)}`));
-  if (quote.guestAdjustment < 0) rows.push(boxRow(t.fewerGuests, `−${euros(quote.guestAdjustment)}`));
+  // Alojamento já com o ajuste ao número de pessoas, como no site (sem linha à parte)
+  const rows = [boxRow(t.accommodation, euros(quote.accommodation + (quote.guestAdjustment || 0)))];
   if (quote.crib > 0) rows.push(boxRow(t.cot, euros(quote.crib)));
   if (quote.promotion) {
     rows.push(boxRow(`${t.promotion} «${escapeHtml(quote.promotion.name)}» (−${quote.promotion.discountPct}%)`, `−${euros(quote.promotion.discount)}`));

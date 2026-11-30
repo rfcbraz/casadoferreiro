@@ -135,3 +135,11 @@ test('the crib fee is charged per crib requested, not per baby', () => {
   assert.match(validateParty(t2, party({ adults: 2, infants: 1, cribs: 2 })), /berços/);
   assert.match(validateParty(t2, party({ adults: 2, infants: 1, cribs: -1 })), /berços/);
 });
+
+test('lowestNightlyPrice: cheapest night for a party, with the occupancy table', () => {
+  const { lowestNightlyPrice } = require('./pricing');
+  const room = { ...t2, weekendPrice: 120, occupancyPct: [-20, -15, -10, 0, 10, 20] };
+  // qua 100, qui 100, sex 120, sáb 120 → mais barata 100; 2 pessoas −15% → 85
+  assert.equal(lowestNightlyPrice(room, [], '2026-11-04', '2026-11-08', party({ adults: 2 })), 85);
+  assert.equal(lowestNightlyPrice(room, [], '2026-11-04', '2026-11-04', party({ adults: 2 })), null);
+});

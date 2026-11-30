@@ -3,7 +3,7 @@ const express = require('express');
 const prisma = require('../lib/prisma');
 const { requireAuth } = require('../middleware/auth');
 const { MINIMUM_STAY_NIGHTS, getPortugalToday, stayDatesError, closedNights } = require('../lib/reservationRules');
-const { normalizeParty, calculateQuote } = require('../lib/pricing');
+const { normalizeParty, validateParty, calculateQuote } = require('../lib/pricing');
 const { loadPricing } = require('../lib/priceRules');
 const { blockedConflictWhere } = require('../lib/blockedDates');
 const { publicRoom } = require('../lib/publicRoom');
@@ -84,7 +84,12 @@ router.get('/', async (req, res, next) => {
 
     // Total com as idades indicadas; sem idades, usa a ocupação base de cada unidade
     const hasAgeGroups = ['adults', 'teens', 'children', 'infants'].some(key => req.query[key] !== undefined);
-    const availableRooms = await Promise.all(rooms.map(async room => {
+    // Casas livres mas sem lugar para o grupo pedido (o site mostra "Até N hóspedes")
+    const tooManyGuests = hasAgeGroups
+      ? rooms.filter(room => validateParty(room, normalizeParty(req.query))).map(room => ({ id: room.id, capacity: room.capacity }))
+      : [];
+    const fittingRooms = rooms.filter(room => !tooManyGuests.some(entry => entry.id === room.id));
+    const availableRooms = await Promise.all(fittingRooms.map(async room => {
       const party = hasAgeGroups
         ? normalizeParty(req.query)
         : normalizeParty({ adults: room.baseOccupancy ?? room.capacity });
@@ -100,6 +105,7 @@ router.get('/', async (req, res, next) => {
       minimumStayNights: MINIMUM_STAY_NIGHTS,
       availableRooms,
       occupiedNights,
+      tooManyGuests,
     });
   } catch (err) { next(err); }
 });

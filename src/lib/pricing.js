@@ -189,7 +189,18 @@ function calculateQuote(room, rules, checkIn, checkOut, party, promotions = []) 
   };
 }
 
+// Preço mais baixo de uma noite entre as datas indicadas, para um grupo (ex.: 2 adultos)
+function lowestNightlyPrice(room, rules, checkIn, checkOut, party) {
+  const equivalentGuests = party.adults + party.teens + party.children * CHILD_WEIGHT;
+  const prices = eachNight(checkIn, checkOut).map(date => {
+    const { price } = nightlyRate(room, rules, date);
+    return round2(price + guestAdjustmentFor(room, price, equivalentGuests));
+  });
+  return prices.length ? Math.min(...prices) : null;
+}
+
 module.exports = {
+  lowestNightlyPrice,
   AGE_GROUPS,
   WEEKEND_NIGHTS,
   eachNight,

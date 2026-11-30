@@ -586,7 +586,8 @@ function applyCalendarSelection() {
 
   const list = document.getElementById('avail-rooms-list');
   if (list) list.innerHTML = `<p style="color:var(--stone);font-size:.9rem;padding:1rem 0">${translateText('A verificar disponibilidade...')}</p>`;
-  fetch(`${API}/availability?checkIn=${ciStr}&checkOut=${coStr}`)
+  const guests = document.getElementById('bar-guests')?.value || '2';
+  fetch(`${API}/availability?checkIn=${ciStr}&checkOut=${coStr}&adults=${encodeURIComponent(guests)}`)
     .then(async r => {
       const data = await r.json().catch(() => ({}));
       // Um erro do servidor (ex.: data inválida) não significa que as casas estejam ocupadas
@@ -600,7 +601,7 @@ function applyCalendarSelection() {
       if (selectedAvailabilityRoomId && !availableRoomIds.has(selectedAvailabilityRoomId)) {
         selectedAvailabilityRoomId = null;
       }
-      renderAvailRooms(data.availableRooms, ciStr, coStr, data.occupiedNights);
+      renderAvailRooms(data.availableRooms, ciStr, coStr, data.occupiedNights, data.tooManyGuests);
       updateAvailabilitySummary();
     })
     .catch(err => {
@@ -735,7 +736,7 @@ function renderRoomCards() {
           </div>
           <div class="room-amenities">${amenities}</div>
           <div class="room-footer">
-            <div class="room-price">€${new Intl.NumberFormat(currentLanguage).format(room.pricePerNight)}<span>${translateText('/ noite')}</span></div>
+            ${roomFromPriceHtml(room, 'room-price', 'span')}
             <button class="btn-book" onclick="event.stopPropagation(); openBookingForRoom('${room.id}')">${translateText('Reservar')}</button>
           </div>
         </div>
@@ -811,7 +812,7 @@ function populateRoomSelect() {
   const visibleRooms = (allRooms || []).filter(room => ['T2', 'T3'].includes((room.type || '').toUpperCase()));
   visibleRooms.forEach(r => {
     const name = translateText(r.name);
-    sel.innerHTML += `<option value="${r.id}" data-price="${r.pricePerNight}" data-name="${name}" data-capacity="${getRoomMaxGuests(r)}">${name} — €${new Intl.NumberFormat(currentLanguage).format(r.pricePerNight)}/${translateText('noite')}</option>`;
+    sel.innerHTML += `<option value="${r.id}" data-price="${r.pricePerNight}" data-name="${name}" data-capacity="${getRoomMaxGuests(r)}">${name} — ${r.fromPrice != null ? `${translateText('desde')} ` : ''}€${new Intl.NumberFormat(currentLanguage, { maximumFractionDigits: 0 }).format(Math.ceil(roomFromPrice(r)))}/${translateText('noite')}</option>`;
     barSel.innerHTML += `<option value="${r.id}" data-capacity="${getRoomMaxGuests(r)}">${name}</option>`;
   });
   if (previous.form && sel.querySelector(`option[value="${previous.form}"]`)) sel.value = previous.form;
@@ -1021,12 +1022,12 @@ function updateAvailabilitySummary() {
 
   // Mesmo total da lista (calculado pelo servidor com épocas, fins de semana, feriados e promoções)
   const quote = room ? availabilityQuotes.get(room.id) : null;
-  const money = value => `€${new Intl.NumberFormat(currentLanguage, { maximumFractionDigits: 2 }).format(value)}`;
+  const money = value => `€${new Intl.NumberFormat(currentLanguage, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)}`;
   const roomDetails = room ? `
     <div class="availability-summary-item">${translateText('Alojamento')}<strong>${translateText(room.name)}</strong></div>
     ${nights > 0 && quote ? `<div class="availability-summary-total"><span>${translateText('Total estimado')}</span><strong>${money(quote.total)}</strong></div>
     ${quote.promotion ? `<p class="availability-promo">${translateTemplate('✓ Desconto de {{pct}}% aplicado (promoção «{{name}}»).', { pct: quote.promotion.discountPct, name: quote.promotion.name })}</p>` : ''}
-    <p class="availability-note">${translateTemplate('Valor para {{people}} pessoas. O total final depende do número e da idade dos hóspedes.', { people: quote.baseOccupancy })}</p>` : ''}` : '';
+    <p class="availability-note">${translateTemplate('Valor para {{people}} pessoas. O total final depende do número e da idade dos hóspedes.', { people: quote.equivalentGuests })}</p>` : ''}` : '';
   const canContinue = Boolean(room && checkIn && checkOut && nights >= MINIMUM_STAY_NIGHTS && availableRoomIds?.has(room.id));
 
   panel.innerHTML = `
@@ -1062,6 +1063,16 @@ function continueAvailabilityBooking() {
   openBooking();
 }
 
+// Preço a mostrar sem datas: "desde X € / noite" para 2 adultos (calculado pelo servidor)
+function roomFromPrice(room) {
+  return room.fromPrice ?? room.pricePerNight;
+}
+function roomFromPriceHtml(room, className, unitTag) {
+  const amount = new Intl.NumberFormat(currentLanguage, { maximumFractionDigits: 0 }).format(Math.ceil(roomFromPrice(room)));
+  const prefix = room.fromPrice != null ? `<small class="price-from">${translateText('desde')}</small> ` : '';
+  return `<div class="${className}">${prefix}€${amount}<${unitTag}>${translateText('/ noite')}</${unitTag}></div>`;
+}
+
 // Agrupa noites seguidas: ['2026-11-13','2026-11-14','2026-11-20'] → ['13–14 nov.', '20 nov.']
 function formatOccupiedNights(nights) {
   const format = new Intl.DateTimeFormat(currentLanguage, { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -1085,7 +1096,7 @@ function occupiedNightsHtml(ranges) {
   return `<small title="${ranges.join(' · ')}">${lines.map(line => `<span>${line}</span>`).join('')}</small>`;
 }
 
-function renderAvailRooms(availableRooms, checkIn, checkOut, occupiedNights = {}) {
+function renderAvailRooms(availableRooms, checkIn, checkOut, occupiedNights = {}, tooManyGuests = []) {
   const list = document.getElementById('avail-rooms-list');
   if (!list) return;
   list.innerHTML = '';
@@ -1100,7 +1111,7 @@ function renderAvailRooms(availableRooms, checkIn, checkOut, occupiedNights = {}
         <div class="avail-room${selected ? ' is-selected' : ''}" data-room-id="${r.id}">
           <div><div class="avail-room-name">${translateText(r.name)}</div><div class="avail-room-type">${r.type}</div></div>
           <div class="avail-status" aria-hidden="true"></div>
-          <div class="avail-price">€${new Intl.NumberFormat(currentLanguage).format(r.pricePerNight)}<small>${translateText('/ noite')}</small></div>
+          ${roomFromPriceHtml(r, 'avail-price', 'small')}
           <button class="btn-book" data-select-room type="button" aria-pressed="${selected}" style="font-size:.7rem;padding:.4rem .9rem" onclick="selectAvailabilityRoom('${r.id}')">${translateText(selected ? 'Selecionado' : 'Selecionar')}</button>
         </div>`;
     });
@@ -1122,11 +1133,13 @@ function renderAvailRooms(availableRooms, checkIn, checkOut, occupiedNights = {}
           ${translateText(isAvail ? 'Disponível' : 'Indisponível')}
         </div>
         ${isAvail && quotes.get(r.id)
-          ? `<div class="avail-price">€${new Intl.NumberFormat(currentLanguage, { maximumFractionDigits: 2 }).format(quotes.get(r.id).total)}<small>${quotes.get(r.id).nightsCount} ${translateText('Noites').toLocaleLowerCase(currentLanguage)}</small></div>`
-          : `<div class="avail-price">€${new Intl.NumberFormat(currentLanguage).format(r.pricePerNight)}<small>${translateText('/ noite')}</small></div>`}
+          ? `<div class="avail-price">€${new Intl.NumberFormat(currentLanguage, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(quotes.get(r.id).total)}<small>${quotes.get(r.id).nightsCount} ${translateText('Noites').toLocaleLowerCase(currentLanguage)}</small></div>`
+          : roomFromPriceHtml(r, 'avail-price', 'small')}
         ${isAvail
           ? `<button class="btn-book" data-select-room type="button" aria-pressed="${selected}" style="font-size:.7rem;padding:.4rem .9rem" onclick="selectAvailabilityRoom('${r.id}')">${translateText(selected ? 'Selecionado' : 'Selecionar')}</button>`
-          : `<div class="avail-busy">${translateText('Ocupado')}${occupiedText}</div>`
+          : tooManyGuests.some(entry => entry.id === r.id)
+            ? `<div class="avail-busy">${translateTemplate('Até {{count}} hóspedes', { count: tooManyGuests.find(entry => entry.id === r.id).capacity })}</div>`
+            : `<div class="avail-busy">${translateText('Ocupado')}${occupiedText}</div>`
         }
       </div>`;
   });
@@ -1552,11 +1565,10 @@ function updateQuote(roomId, nights) {
       const quote = await res.json();
       if (requestId !== quoteRequestId) return;
       if (!res.ok) throw new Error(quote.error);
-      const money = value => `€${new Intl.NumberFormat(currentLanguage, { maximumFractionDigits: 2 }).format(value)}`;
+      const money = value => `€${new Intl.NumberFormat(currentLanguage, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)}`;
       totalEl.textContent = money(quote.total);
-      const parts = [`${translateText('Alojamento')} ${money(quote.accommodation)}`];
-      if (quote.guestAdjustment > 0) parts.push(`${translateText('Pessoas a mais')} +${money(quote.guestAdjustment)}`);
-      if (quote.guestAdjustment < 0) parts.push(`${translateText('Desconto por pessoas a menos')} −${money(-quote.guestAdjustment)}`);
+      // Alojamento já com o ajuste ao número de pessoas (sem linha à parte para o desconto ou o extra)
+      const parts = [`${translateText('Alojamento')} ${money(quote.accommodation + quote.guestAdjustment)}`];
       if (quote.crib > 0) parts.push(`${translateText('Berço')} ${money(quote.crib)}`);
       if (quote.promotion) parts.push(`${translateText('Promoção')} «${quote.promotion.name}» −${quote.promotion.discountPct}% −${money(-quote.promotion.discount)}`);
       breakdownEl.textContent = parts.join(' · ');
@@ -1617,6 +1629,8 @@ document.getElementById('f-cribs').addEventListener('change', () => {
   updateSummary();
 });
 document.getElementById('bar-room').addEventListener('change', () => syncGuestOptions('bar-room', 'bar-guests'));
+// Outro número de hóspedes: volta a calcular os preços das datas já escolhidas
+document.getElementById('bar-guests').addEventListener('change', () => { if (selStart && selEnd) applyCalendarSelection(); });
 document.getElementById('f-room').addEventListener('change', function() {
   syncAgeGroupOptions();
   updateBookingPolicyHint();
