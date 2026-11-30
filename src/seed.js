@@ -27,7 +27,7 @@ async function main() {
   // Unidades
   const rooms = [
     {
-      name: 'T2 Serra',
+      name: 'Casa do Ferreiro T2',
       type: 'T2',
       description: 'Apartamento T2 com duas zonas de descanso, cozinha equipada, varanda e uma atmosfera acolhedora para escapadas e estadias familiares curtas.',
       pricePerNight: 160,
@@ -41,7 +41,7 @@ async function main() {
       airbnbIcalUrl: null,
     },
     {
-      name: 'T3 Bosque',
+      name: 'Casa do Ferreiro T3',
       type: 'T3',
       description: 'Unidade T3 ampla e funcional, perfeita para famílias ou grupos, com área de praia privada, estacionamento gratuito e várias comodidades para uma estadia confortável.',
       pricePerNight: 220,

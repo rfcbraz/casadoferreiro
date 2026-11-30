@@ -58,6 +58,35 @@ test('children 3-6 count as half a person and infants only pay the crib', () => 
   assert.equal(fewer.total, 95);
 });
 
+test('occupancy table: % per number of guests like Booking (T2 and T3 rules)', () => {
+  // T2 no Booking: 4 pessoas base, 3 → −10%, 2 → −15%, 1 → −20%, 5 → +10%, 6 → +20%
+  const bookingT2 = { ...t2, weekendPrice: null, pricePerNight: 171.5, occupancyPct: [-20, -15, -10, 0, 10, 20] };
+  const totals = [1, 2, 3, 4, 5, 6].map(adults =>
+    calculateQuote(bookingT2, [], '2026-11-04', '2026-11-05', party({ adults })).total);
+  assert.deepEqual(totals, [137.2, 145.78, 154.35, 171.5, 188.65, 205.8]);
+
+  // T3 no Booking: 6 pessoas base, −5% por cada pessoa a menos, +10% por cada pessoa a mais
+  const bookingT3 = { ...t2, weekendPrice: null, capacity: 8, baseOccupancy: 6, pricePerNight: 200, occupancyPct: [-25, -20, -15, -10, -5, 0, 10, 20] };
+  const total = adults => calculateQuote(bookingT3, [], '2026-11-04', '2026-11-05', party({ adults })).total;
+  assert.equal(total(2), 160);
+  assert.equal(total(8), 240);
+
+  // A tabela substitui as regras antigas (fewerGuestDiscountPct e extraGuestFee de t2 são ignorados)
+  assert.equal(total(7), 220);
+});
+
+test('occupancy table applies to season prices and children count as half a person', () => {
+  const room = { ...t2, weekendPrice: null, occupancyPct: [-20, -15, -10, 0, 10, 20] };
+  const rules = [{ kind: 'SEASON', name: 'Natal', startDate: '2026-12-20', endDate: '2026-12-31', price: 200 }];
+  // 2 pessoas na época → 200 −15%
+  assert.equal(calculateQuote(room, rules, '2026-12-22', '2026-12-23', party({ adults: 2 })).total, 170);
+  // 3 adultos + 1 criança = 3,5 pessoas → a meio de −10% e 0% → −5%
+  assert.equal(calculateQuote(room, [], '2026-11-04', '2026-11-05', party({ adults: 3, children: 1 })).total, 95);
+  // A promoção incide sobre o preço já ajustado
+  const promotions = [{ id: 'p', name: 'Promo', startDate: '2026-11-01', endDate: '2026-11-30', discountPct: 10, minNights: 1, isActive: true }];
+  assert.equal(calculateQuote(room, [], '2026-11-04', '2026-11-05', party({ adults: 2 }), promotions).total, 76.5);
+});
+
 test('party validation requires an adult and ignores infants for capacity', () => {
   assert.match(validateParty(t2, party({ teens: 2 })), /adulto/);
   assert.equal(validateParty(t2, party({ adults: 6, infants: 2 })), null);

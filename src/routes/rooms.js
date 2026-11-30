@@ -227,7 +227,7 @@ router.post('/', requireAuth, async (req, res, next) => {
 router.patch('/:id', requireAuth, async (req, res, next) => {
   try {
     // Only allow a whitelist of updatable fields to avoid accidental/invalid writes
-    const allowed = ['name','type','description','pricePerNight','weekendPrice','capacity','baseOccupancy','fewerGuestDiscountPct','extraGuestFee','cribFeePerNight','amenities','images','isActive','sizeSqm','bedrooms','beds','bookingIcalUrl','airbnbIcalUrl'];
+    const allowed = ['name','type','description','pricePerNight','weekendPrice','capacity','baseOccupancy','fewerGuestDiscountPct','extraGuestFee','occupancyPct','cribFeePerNight','amenities','images','isActive','sizeSqm','bedrooms','beds','bookingIcalUrl','airbnbIcalUrl'];
     const data = {};
     for (const key of allowed) {
       if (Object.prototype.hasOwnProperty.call(req.body, key)) {
@@ -292,6 +292,23 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
         return res.status(400).json({ error: `${rule.label}: valor inválido.` });
       }
       data[key] = value;
+    }
+
+    // Preço por número de pessoas: uma % por pessoa, de 1 até à capacidade (vazio = sem tabela)
+    if (data.occupancyPct !== undefined) {
+      const table = data.occupancyPct ?? [];
+      if (!Array.isArray(table)) return res.status(400).json({ error: 'Preço por número de pessoas: valor inválido.' });
+      const values = table.map(value => (value === '' || value === null ? NaN : Number(value)));
+      if (values.some(value => !Number.isFinite(value) || value < -100 || value > 500)) {
+        return res.status(400).json({ error: 'Preço por número de pessoas: cada valor tem de ser uma % entre -100 e 500.' });
+      }
+      if (values.length) {
+        const capacity = data.capacity ?? (await prisma.room.findUnique({ where: { id: req.params.id }, select: { capacity: true } }))?.capacity;
+        if (values.length !== capacity) {
+          return res.status(400).json({ error: `Preço por número de pessoas: indique uma % para cada número de pessoas, de 1 a ${capacity}.` });
+        }
+      }
+      data.occupancyPct = values;
     }
 
     // Links iCal: vazio = sem sincronização; caso contrário só endereços https

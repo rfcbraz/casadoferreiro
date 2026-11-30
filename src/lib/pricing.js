@@ -4,10 +4,12 @@
 //   1. Feriado que inclua a noite → preço do feriado
 //   2. Época que inclua a noite → preço de fim de semana da época (noites de sexta e sábado) ou preço normal
 //   3. Preço base da unidade → preço de fim de semana da unidade ou preço por noite
-// Ajuste por pessoas, sobre a ocupação base da unidade (T2: 4, T3: 6):
-//   adultos e 7–17 anos contam 1, crianças 3–6 contam 0,5, bebés 0–2 não contam
-//   - por cada pessoa a menos: desconto de X% no preço da noite
-//   - por cada pessoa a mais: + X€ por noite
+// Ajuste por pessoas (adultos e 7–17 anos contam 1, crianças 3–6 contam 0,5, bebés 0–2 não contam):
+//   - Com tabela por número de pessoas (occupancyPct, como no Booking): a posição i é a % a somar
+//     ao preço da noite para i+1 pessoas (ex.: T2 [-20, -15, -10, 0, 10, 20]). Meia pessoa fica a
+//     meio caminho entre as duas percentagens vizinhas.
+//   - Sem tabela, sobre a ocupação base da unidade (T2: 4, T3: 6):
+//     por cada pessoa a menos desconto de X% no preço da noite; por cada pessoa a mais + X€ por noite
 //   - bebés: aluguer de berço por noite
 // Promoções (ativas, da unidade ou de todas): se a estadia tiver pelo menos o mínimo de noites,
 //   desconto em % nas noites dentro do período da promoção (o berço não tem desconto).
@@ -86,6 +88,27 @@ function getBaseOccupancy(room) {
   return room.baseOccupancy ?? room.capacity;
 }
 
+function hasOccupancyTable(room) {
+  return Array.isArray(room.occupancyPct) && room.occupancyPct.length > 0;
+}
+
+// % da tabela para um número de pessoas (pode ser fracionário por causa das crianças 3–6)
+function occupancyPctFor(table, guests) {
+  const position = Math.min(Math.max(guests, 1), table.length) - 1;
+  const lower = Math.floor(position);
+  const upper = Math.min(lower + 1, table.length - 1);
+  const fraction = position - lower;
+  return table[lower] + (table[upper] - table[lower]) * fraction;
+}
+
+function guestAdjustmentFor(room, price, equivalentGuests) {
+  if (hasOccupancyTable(room)) return price * occupancyPctFor(room.occupancyPct, equivalentGuests) / 100;
+  const difference = equivalentGuests - getBaseOccupancy(room);
+  if (difference > 0) return difference * (room.extraGuestFee || 0);
+  if (difference < 0) return -price * Math.min(1, (-difference * (room.fewerGuestDiscountPct || 0)) / 100);
+  return 0;
+}
+
 function validateParty(room, party) {
   if (AGE_GROUPS.some(group => Number.isNaN(party[group]))) return 'Número de hóspedes inválido.';
   if (party.adults < 1) return 'A reserva tem de incluir pelo menos um adulto.';
@@ -134,16 +157,11 @@ function applyPromotion(nights, promotions) {
 function calculateQuote(room, rules, checkIn, checkOut, party, promotions = []) {
   const baseOccupancy = getBaseOccupancy(room);
   const equivalentGuests = party.adults + party.teens + party.children * CHILD_WEIGHT;
-  const difference = equivalentGuests - baseOccupancy;
-  const discountPct = room.fewerGuestDiscountPct || 0;
-  const extraFee = room.extraGuestFee || 0;
   const cribFee = room.cribFeePerNight || 0;
 
   const nights = eachNight(checkIn, checkOut).map(date => {
     const rate = nightlyRate(room, rules, date);
-    let guestAdjustment = 0;
-    if (difference > 0) guestAdjustment = difference * extraFee;
-    if (difference < 0) guestAdjustment = -rate.price * Math.min(1, (-difference * discountPct) / 100);
+    const guestAdjustment = guestAdjustmentFor(room, rate.price, equivalentGuests);
     const crib = (party.cribs ?? party.infants) * cribFee;
     return {
       date,
@@ -180,5 +198,6 @@ module.exports = {
   normalizeParty,
   countedGuests,
   validateParty,
+  occupancyPctFor,
   calculateQuote,
 };

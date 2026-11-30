@@ -697,11 +697,30 @@ async function loadPriceAdmin() {
   document.getElementById('pr-base-price').value = room.pricePerNight ?? '';
   document.getElementById('pr-weekend-price').value = room.weekendPrice ?? '';
   document.getElementById('pr-base-occupancy').value = room.baseOccupancy ?? room.capacity;
-  document.getElementById('pr-discount-pct').value = room.fewerGuestDiscountPct ?? 0;
-  document.getElementById('pr-extra-fee').value = room.extraGuestFee ?? 0;
+  renderOccupancyInputs(room);
   document.getElementById('pr-crib-fee').value = room.cribFeePerNight ?? 0;
   document.getElementById('sim-result').innerHTML = '';
   await Promise.all([loadPriceRules(roomId), loadPromotions(roomId)]);
+}
+
+// % por número de pessoas; sem tabela guardada, parte das regras antigas (desconto % e € por pessoa a mais)
+function occupancyDefaults(room) {
+  const saved = Array.isArray(room.occupancyPct) ? room.occupancyPct : [];
+  // Tabela guardada; se a capacidade mudou entretanto, corta ou repete a última %
+  if (saved.length) return Array.from({ length: room.capacity }, (_, index) => saved[Math.min(index, saved.length - 1)]);
+  const base = room.baseOccupancy ?? room.capacity;
+  const extraPct = room.pricePerNight ? Math.round((room.extraGuestFee || 0) / room.pricePerNight * 1000) / 10 : 0;
+  return Array.from({ length: room.capacity }, (_, index) => {
+    const difference = index + 1 - base;
+    if (difference < 0) return Math.max(-100, difference * (room.fewerGuestDiscountPct || 0));
+    return difference * extraPct;
+  });
+}
+
+function renderOccupancyInputs(room) {
+  document.getElementById('pr-occupancy').innerHTML = occupancyDefaults(room).map((pct, index) => `
+    <div class="form-field"><label for="pr-occ-${index + 1}">${index + 1} ${index ? 'pessoas' : 'pessoa'}</label>
+    <input type="number" id="pr-occ-${index + 1}" class="occupancy-input" step="0.5" min="-100" max="500" value="${pct}"></div>`).join('');
 }
 
 async function loadPriceRules(roomId) {
@@ -734,11 +753,11 @@ async function savePriceSettings() {
     pricePerNight: value('pr-base-price'),
     weekendPrice: value('pr-weekend-price'),
     baseOccupancy: value('pr-base-occupancy'),
-    fewerGuestDiscountPct: value('pr-discount-pct'),
-    extraGuestFee: value('pr-extra-fee'),
+    occupancyPct: [...document.querySelectorAll('#pr-occupancy .occupancy-input')].map(input => input.value.trim()),
     cribFeePerNight: value('pr-crib-fee'),
   };
   if (!(parseFloat(data.pricePerNight) > 0)) { showToast('Indique um preço base válido.'); return; }
+  if (data.occupancyPct.some(pct => pct === '')) { showToast('Preencha a % para cada número de pessoas (0 se não muda).'); return; }
   try {
     const res = await fetch(`${API}/rooms/${roomId}`, {
       method: 'PATCH',
