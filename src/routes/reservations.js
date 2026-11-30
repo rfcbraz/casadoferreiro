@@ -1,7 +1,7 @@
 // src/routes/reservations.js
 const express = require('express');
 const prisma = require('../lib/prisma');
-const { MINIMUM_STAY_NIGHTS, stayDatesError } = require('../lib/reservationRules');
+const { MINIMUM_STAY_NIGHTS, stayDatesError, closedNights, CLOSED_DATES_ERROR } = require('../lib/reservationRules');
 const { validateEmail, normalizePhoneNumber } = require('../lib/contactValidation');
 const { requireAuth } = require('../middleware/auth');
 const { normalizeParty, validateParty, countedGuests, calculateQuote } = require('../lib/pricing');
@@ -88,6 +88,7 @@ router.post('/', async (req, res, next) => {
     if (!room || !room.isActive) {
       return res.status(404).json({ error: 'Quarto não encontrado.' });
     }
+    if (closedNights(room, ciDate, coDate).length) return res.status(409).json({ error: CLOSED_DATES_ERROR });
     const partyError = validateParty(room, party);
     if (partyError) return res.status(400).json({ error: partyError });
     const guestCount = countedGuests(party);

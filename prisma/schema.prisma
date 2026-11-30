@@ -20,6 +20,7 @@ model Room {
   extraGuestFee  Float @default(0) // € por noite por cada pessoa a mais
   occupancyPct   Float[] @default([]) // % sobre o preço da noite para 1, 2, 3… pessoas (como no Booking); vazio = usa as duas regras acima
   cribFeePerNight Float @default(0) // € por noite por berço (bebés 0–2)
+  bookableUntil  DateTime? // última noite que se pode reservar no site (preços ainda por definir depois); vazio = sem limite
   sizeSqm        Float?
   bedrooms       Int?
   beds           Int?

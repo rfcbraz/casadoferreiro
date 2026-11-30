@@ -2,7 +2,7 @@
 const express = require('express');
 const prisma = require('../lib/prisma');
 const { requireAuth } = require('../middleware/auth');
-const { MINIMUM_STAY_NIGHTS, getPortugalToday, stayDatesError } = require('../lib/reservationRules');
+const { MINIMUM_STAY_NIGHTS, getPortugalToday, stayDatesError, closedNights } = require('../lib/reservationRules');
 const { normalizeParty, calculateQuote } = require('../lib/pricing');
 const { loadPricing } = require('../lib/priceRules');
 const { blockedConflictWhere } = require('../lib/blockedDates');
@@ -50,7 +50,16 @@ router.get('/', async (req, res, next) => {
     });
 
     const blockedIds = blockedRoomIds.map(r => r.roomId);
-    const unavailableIds = [...new Set([...bookedIds, ...blockedIds])];
+
+    // Noites depois da última noite reservável de cada casa (preços ainda por definir)
+    const limitedRooms = await prisma.room.findMany({
+      where: { isActive: true, bookableUntil: { not: null } },
+      select: { id: true, bookableUntil: true },
+    });
+    const closed = limitedRooms
+      .map(room => ({ roomId: room.id, nights: closedNights(room, ciDate, coDate) }))
+      .filter(entry => entry.nights.length);
+    const unavailableIds = [...new Set([...bookedIds, ...blockedIds, ...closed.map(entry => entry.roomId)])];
 
     // Noites ocupadas de cada unidade dentro do período (só datas, sem motivos nem hóspedes),
     // para o site dizer em que dias a unidade não está livre
@@ -62,6 +71,7 @@ router.get('/', async (req, res, next) => {
       for (let d = new Date(from); d < to; d = new Date(d.getTime() + 86400000)) addNight(r.roomId, d);
     });
     blockedRoomIds.forEach(b => addNight(b.roomId, b.date));
+    closed.forEach(entry => entry.nights.forEach(day => addNight(entry.roomId, new Date(`${day}T00:00:00Z`))));
     const occupiedNights = Object.fromEntries(Object.entries(occupied).map(([id, days]) => [id, [...days].sort()]));
 
     const rooms = await prisma.room.findMany({

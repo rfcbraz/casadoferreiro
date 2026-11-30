@@ -55,4 +55,20 @@ function stayDatesError(checkIn, checkOut, now = new Date()) {
   return null;
 }
 
-module.exports = { MAXIMUM_STAY_NIGHTS, stayDatesError, MINIMUM_STAY_NIGHTS, SAME_DAY_CUTOFF_HOUR, CHECK_IN_DATE_ERROR, getPortugalToday, getMinimumCheckInDate, isCheckInDateAllowed };
+// Noites da estadia depois da última noite reservável da casa (room.bookableUntil); [] = pode reservar
+function closedNights(room, checkIn, checkOut) {
+  if (!room?.bookableUntil) return [];
+  const last = new Date(room.bookableUntil).toISOString().slice(0, 10);
+  const end = new Date(checkOut).toISOString().slice(0, 10);
+  const nights = [];
+  const cursor = new Date(`${new Date(checkIn).toISOString().slice(0, 10)}T00:00:00Z`);
+  while (cursor.toISOString().slice(0, 10) < end) {
+    const day = cursor.toISOString().slice(0, 10);
+    if (day > last) nights.push(day);
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return nights;
+}
+const CLOSED_DATES_ERROR = 'Ainda não é possível reservar estas datas nesta casa. Tente datas mais próximas ou contacte-nos.';
+
+module.exports = { closedNights, CLOSED_DATES_ERROR, MAXIMUM_STAY_NIGHTS, stayDatesError, MINIMUM_STAY_NIGHTS, SAME_DAY_CUTOFF_HOUR, CHECK_IN_DATE_ERROR, getPortugalToday, getMinimumCheckInDate, isCheckInDateAllowed };

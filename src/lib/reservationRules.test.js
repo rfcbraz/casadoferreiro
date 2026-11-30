@@ -37,3 +37,12 @@ test('stayDatesError aceita estadias normais e recusa formatos, extremos e datas
   assert.match(stayDatesError('2026-10-10', '2026-10-13', now), /já não está disponível/);
   assert.match(stayDatesError('2029-01-01', '2029-01-05', now), /Ainda não é possível/);
 });
+
+test('closedNights: nights after the last bookable night of a house', () => {
+  const { closedNights } = require('./reservationRules');
+  const room = { bookableUntil: new Date('2027-09-30T00:00:00Z') };
+  assert.deepEqual(closedNights(room, '2027-09-28', '2027-10-01'), []); // última noite 30 set: pode
+  assert.deepEqual(closedNights(room, '2027-09-29', '2027-10-03'), ['2027-10-01', '2027-10-02']);
+  assert.deepEqual(closedNights({ bookableUntil: null }, '2030-01-01', '2030-01-05'), []); // sem limite
+  assert.deepEqual(closedNights(room, new Date('2027-10-05T00:00:00Z'), new Date('2027-10-07T00:00:00Z')), ['2027-10-05', '2027-10-06']);
+});

@@ -237,8 +237,9 @@
               <div class="form-field"><label for="pr-weekend-price">Fim de semana / noite (€)</label><input type="number" id="pr-weekend-price" min="0" step="0.01" placeholder="Igual ao base"></div>
               <div class="form-field"><label for="pr-base-occupancy">Pessoas incluídas no preço</label><input type="number" id="pr-base-occupancy" min="1" step="1"></div>
               <div class="form-field"><label for="pr-crib-fee">Berço (€ / noite)</label><input type="number" id="pr-crib-fee" min="0" step="0.01"></div>
+              <div class="form-field"><label for="pr-bookable-until">Reservas no site até (última noite)</label><input type="date" id="pr-bookable-until"></div>
             </div>
-            <p class="price-admin-help">Fim de semana = noites de sexta e sábado, fora das épocas. Deixa vazio para usar o preço base.</p>
+            <p class="price-admin-help">Fim de semana = noites de sexta e sábado, fora das épocas. Deixa vazio para usar o preço base. Reservas no site até: depois dessa noite a casa aparece indisponível no site (o Booking e o Airbnb não são afetados). Vazio = sem limite.</p>
             <h5 class="occupancy-title">Ajuste por número de pessoas (% sobre o preço da noite)</h5>
             <div class="occupancy-grid" id="pr-occupancy"></div>
             <p class="price-admin-help">Como no Booking: 0% nas pessoas incluídas no preço, negativo para menos pessoas, positivo para mais. Ex. T2: 1 → −20, 2 → −15, 3 → −10, 4 → 0, 5 → +10, 6 → +20. Crianças 3–6 contam meia pessoa; bebés não contam.</p>

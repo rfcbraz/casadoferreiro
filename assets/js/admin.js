@@ -699,6 +699,7 @@ async function loadPriceAdmin() {
   document.getElementById('pr-base-occupancy').value = room.baseOccupancy ?? room.capacity;
   renderOccupancyInputs(room);
   document.getElementById('pr-crib-fee').value = room.cribFeePerNight ?? 0;
+  document.getElementById('pr-bookable-until').value = room.bookableUntil ? room.bookableUntil.slice(0, 10) : '';
   document.getElementById('sim-result').innerHTML = '';
   await Promise.all([loadPriceRules(roomId), loadPromotions(roomId)]);
 }
@@ -755,6 +756,7 @@ async function savePriceSettings() {
     baseOccupancy: value('pr-base-occupancy'),
     occupancyPct: [...document.querySelectorAll('#pr-occupancy .occupancy-input')].map(input => input.value.trim()),
     cribFeePerNight: value('pr-crib-fee'),
+    bookableUntil: value('pr-bookable-until'),
   };
   if (!(parseFloat(data.pricePerNight) > 0)) { showToast('Indique um preço base válido.'); return; }
   if (data.occupancyPct.some(pct => pct === '')) { showToast('Preencha a % para cada número de pessoas (0 se não muda).'); return; }

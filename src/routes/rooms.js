@@ -227,7 +227,7 @@ router.post('/', requireAuth, async (req, res, next) => {
 router.patch('/:id', requireAuth, async (req, res, next) => {
   try {
     // Only allow a whitelist of updatable fields to avoid accidental/invalid writes
-    const allowed = ['name','type','description','pricePerNight','weekendPrice','capacity','baseOccupancy','fewerGuestDiscountPct','extraGuestFee','occupancyPct','cribFeePerNight','amenities','images','isActive','sizeSqm','bedrooms','beds','bookingIcalUrl','airbnbIcalUrl'];
+    const allowed = ['name','type','description','pricePerNight','weekendPrice','capacity','baseOccupancy','fewerGuestDiscountPct','extraGuestFee','occupancyPct','bookableUntil','cribFeePerNight','amenities','images','isActive','sizeSqm','bedrooms','beds','bookingIcalUrl','airbnbIcalUrl'];
     const data = {};
     for (const key of allowed) {
       if (Object.prototype.hasOwnProperty.call(req.body, key)) {
@@ -309,6 +309,16 @@ router.patch('/:id', requireAuth, async (req, res, next) => {
         }
       }
       data.occupancyPct = values;
+    }
+
+    // Última noite reservável no site: AAAA-MM-DD ou vazio (sem limite)
+    if (data.bookableUntil !== undefined) {
+      const value = String(data.bookableUntil ?? '').trim();
+      const date = new Date(`${value}T00:00:00Z`);
+      if (!value) data.bookableUntil = null;
+      else if (!DATE_PATTERN.test(value) || Number.isNaN(date.getTime())) {
+        return res.status(400).json({ error: 'Reservas no site até: data inválida.' });
+      } else data.bookableUntil = date;
     }
 
     // Links iCal: vazio = sem sincronização; caso contrário só endereços https
