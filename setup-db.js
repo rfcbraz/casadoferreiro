@@ -130,6 +130,20 @@ async function main() {
       ADD COLUMN IF NOT EXISTS "bookableUntil" TIMESTAMP(3);
   `);
 
+  // Calendário de preços: um preço por noite e por casa
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS "NightPrice" (
+      "id" TEXT NOT NULL PRIMARY KEY,
+      "date" TIMESTAMP(3) NOT NULL,
+      "price" DOUBLE PRECISION NOT NULL,
+      "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "roomId" TEXT NOT NULL REFERENCES "Room"("id") ON DELETE CASCADE ON UPDATE CASCADE
+    );
+  `);
+  await prisma.$executeRawUnsafe(`
+    CREATE UNIQUE INDEX IF NOT EXISTS "NightPrice_roomId_date_key" ON "NightPrice"("roomId", "date");
+  `);
+
   await prisma.$executeRawUnsafe(`
     UPDATE "Room" SET "baseOccupancy" = CASE UPPER("type") WHEN 'T2' THEN 4 WHEN 'T3' THEN 6 ELSE "capacity" END
     WHERE "baseOccupancy" IS NULL;

@@ -143,3 +143,15 @@ test('lowestNightlyPrice: cheapest night for a party, with the occupancy table',
   assert.equal(lowestNightlyPrice(room, [], '2026-11-04', '2026-11-08', party({ adults: 2 })), 85);
   assert.equal(lowestNightlyPrice(room, [], '2026-11-04', '2026-11-04', party({ adults: 2 })), null);
 });
+
+test('night price from the price calendar beats holiday, season and base', () => {
+  const rules = [
+    { kind: 'SEASON', name: 'Dezembro', startDate: '2026-12-01', endDate: '2026-12-31', price: 150, weekendPrice: 180 },
+    { kind: 'HOLIDAY', name: 'Natal', startDate: '2026-12-24', endDate: '2026-12-25', price: 250 },
+    { kind: 'NIGHT', startDate: '2026-12-25', endDate: '2026-12-25', price: 199.99 },
+  ];
+  assert.equal(nightlyRate(t2, rules, '2026-12-25').price, 199.99);
+  assert.equal(nightlyRate(t2, rules, '2026-12-25').source, 'NIGHT');
+  assert.equal(nightlyRate(t2, rules, '2026-12-24').price, 250);
+  assert.equal(nightlyRate(t2, rules, '2026-12-23').price, 150);
+});

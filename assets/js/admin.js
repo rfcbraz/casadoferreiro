@@ -701,7 +701,7 @@ async function loadPriceAdmin() {
   document.getElementById('pr-crib-fee').value = room.cribFeePerNight ?? 0;
   document.getElementById('pr-bookable-until').value = room.bookableUntil ? room.bookableUntil.slice(0, 10) : '';
   document.getElementById('sim-result').innerHTML = '';
-  await Promise.all([loadPriceRules(roomId), loadPromotions(roomId)]);
+  await Promise.all([loadPriceRules(roomId), loadPromotions(roomId), loadPriceCalendar(roomId)]);
 }
 
 // % por número de pessoas; sem tabela guardada, parte das regras antigas (desconto % e € por pessoa a mais)
@@ -769,6 +769,7 @@ async function savePriceSettings() {
     const result = await res.json().catch(() => ({}));
     if (!res.ok) { showToast(result.error || 'Erro ao guardar.'); return; }
     adminRooms = adminRooms.map(room => room.id === roomId ? result : room);
+    if (typeof renderPriceCalendar === 'function') renderPriceCalendar();
     showToast('✓ Preços guardados.');
   } catch (err) { showToast('Erro de ligação.'); }
 }

@@ -2,8 +2,8 @@
 const express = require('express');
 const prisma = require('../lib/prisma');
 const { requireAuth } = require('../middleware/auth');
-const { normalizeParty, validateParty, calculateQuote, lowestNightlyPrice } = require('../lib/pricing');
-const { loadPricing } = require('../lib/priceRules');
+const { normalizeParty, validateParty, calculateQuote, lowestNightlyPrice, nightlyRate, eachNight } = require('../lib/pricing');
+const { loadPricing, loadPriceRules } = require('../lib/priceRules');
 const { publicRoom } = require('../lib/publicRoom');
 const { MAXIMUM_STAY_NIGHTS, getPortugalToday } = require('../lib/reservationRules');
 const { syncExternalCalendars } = require('../services/ical');
@@ -91,6 +91,78 @@ router.get('/:id/quote', async (req, res, next) => {
 
     const { rules, promotions } = await loadPricing(prisma, room.id, checkIn, checkOut);
     res.json(calculateQuote(room, rules, checkIn, checkOut, party, promotions));
+  } catch (err) { next(err); }
+});
+
+// Desconto do site face ao Booking (%), usado pelo painel para converter o preço do Booking
+const BOOKING_DISCOUNT_KEY = 'bookingDiscountPct';
+async function getBookingDiscountPct() {
+  const setting = await prisma.setting.findUnique({ where: { key: BOOKING_DISCOUNT_KEY } });
+  const value = Number(setting?.value);
+  return Number.isFinite(value) ? value : 10;
+}
+
+// PATCH /api/rooms/booking-discount — alterar o desconto face ao Booking (admin)
+router.patch('/booking-discount', requireAuth, async (req, res, next) => {
+  try {
+    const pct = Number(req.body?.pct);
+    if (!Number.isFinite(pct) || pct < 0 || pct > 90) return res.status(400).json({ error: 'Indique um desconto entre 0 e 90%.' });
+    await prisma.setting.upsert({
+      where: { key: BOOKING_DISCOUNT_KEY },
+      update: { value: String(pct) },
+      create: { key: BOOKING_DISCOUNT_KEY, value: String(pct) },
+    });
+    res.json({ pct });
+  } catch (err) { next(err); }
+});
+
+// GET /api/rooms/:id/night-prices?from=YYYY-MM-DD&to=YYYY-MM-DD — preços do calendário (admin)
+router.get('/:id/night-prices', requireAuth, async (req, res, next) => {
+  try {
+    const { from, to } = req.query;
+    if (!DATE_PATTERN.test(from || '') || !DATE_PATTERN.test(to || '') || from > to) {
+      return res.status(400).json({ error: 'Período inválido.' });
+    }
+    const room = await prisma.room.findUnique({ where: { id: req.params.id } });
+    if (!room) return res.status(404).json({ error: 'Quarto não encontrado.' });
+    const end = new Date(`${to}T00:00:00Z`);
+    end.setUTCDate(end.getUTCDate() + 1); // dia a seguir à última noite
+    const endKey = end.toISOString().slice(0, 10);
+    if ((end - new Date(`${from}T00:00:00Z`)) / 86400000 > 731) {
+      return res.status(400).json({ error: 'O período não pode ter mais de 2 anos.' });
+    }
+    // Preço efetivo de cada noite para a ocupação base e a origem (NIGHT = calendário, HOLIDAY, SEASON, BASE)
+    const rules = await loadPriceRules(prisma, room.id, from, endKey);
+    const nights = eachNight(from, endKey).map(date => {
+      const rate = nightlyRate(room, rules, date);
+      return { date, price: rate.price, source: rate.source, ruleName: rate.ruleName };
+    });
+    res.json({ nights, bookingDiscountPct: await getBookingDiscountPct() });
+  } catch (err) { next(err); }
+});
+
+// PUT /api/rooms/:id/night-prices — { dates: [...], price } grava; price null apaga (volta às épocas/preço base)
+router.put('/:id/night-prices', requireAuth, async (req, res, next) => {
+  try {
+    const { dates, price } = req.body || {};
+    if (!Array.isArray(dates) || !dates.length || dates.length > 731 || dates.some(date => !DATE_PATTERN.test(String(date)))) {
+      return res.status(400).json({ error: 'Indique as datas (AAAA-MM-DD), no máximo 731.' });
+    }
+    const room = await prisma.room.findUnique({ where: { id: req.params.id }, select: { id: true } });
+    if (!room) return res.status(404).json({ error: 'Quarto não encontrado.' });
+    const days = [...new Set(dates)].map(date => new Date(`${date}T00:00:00Z`));
+    if (price === null || price === '') {
+      await prisma.nightPrice.deleteMany({ where: { roomId: room.id, date: { in: days } } });
+      return res.json({ removed: days.length });
+    }
+    const value = Math.round(Number(price) * 100) / 100;
+    if (!(value > 0) || value > 100000) return res.status(400).json({ error: 'Indique um preço válido.' });
+    await prisma.$transaction(days.map(date => prisma.nightPrice.upsert({
+      where: { roomId_date: { roomId: room.id, date } },
+      update: { price: value },
+      create: { roomId: room.id, date, price: value },
+    })));
+    res.json({ saved: days.length, price: value });
   } catch (err) { next(err); }
 });
 

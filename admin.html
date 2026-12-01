@@ -222,13 +222,59 @@
     <!-- TAB PREÇOS -->
     <div id="admin-tab-prices" style="display:none">
       <div class="admin-header"><div class="admin-title">Preços</div></div>
-      <p class="price-admin-intro">O preço de cada noite segue esta ordem: <strong>feriado</strong> → <strong>época</strong> (com preço de fim de semana nas noites de sexta e sábado) → <strong>preço base</strong> da unidade. Depois aplica-se o ajuste por pessoas: crianças dos 3 aos 6 anos contam como meia pessoa e bebés (0–2) pagam só o berço.</p>
+      <p class="price-admin-intro">O preço de cada noite segue esta ordem: <strong>calendário de preços</strong> → <strong>feriado</strong> → <strong>época</strong> (com preço de fim de semana nas noites de sexta e sábado) → <strong>preço base</strong> da unidade. Depois aplica-se o ajuste por pessoas: crianças dos 3 aos 6 anos contam como meia pessoa e bebés (0–2) pagam só o berço.</p>
       <div class="form-field price-admin-room">
         <label for="price-room-select">Unidade</label>
         <select id="price-room-select" onchange="loadPriceAdmin()"><option value="">Seleciona uma unidade...</option></select>
       </div>
 
       <div id="price-admin-content" style="display:none">
+        <!-- Calendário de preços: um preço por noite, introduzido a partir do preço do Booking -->
+        <div class="price-admin-card price-cal-card" id="price-cal-card" hidden>
+          <h4>Calendário de preços</h4>
+          <p class="price-admin-help" style="margin:0 0 1rem">Cada dia mostra o preço do site para <strong>2 adultos</strong>. Seleciona noites (clica numa noite; clica noutra para escolher o intervalo entre as duas, ou arrasta; Ctrl+clique junta noites soltas), escreve o preço do <strong>Booking para 2 adultos</strong> e aplica: o site fica com o desconto definido abaixo e ajusta para os outros números de pessoas com a tabela por pessoas. Passa o rato num dia para ver o detalhe.</p>
+          <div class="price-cal-layout">
+            <div>
+              <div class="price-cal-nav">
+                <button type="button" onclick="changePriceCalMonth(-1)" aria-label="Mês anterior">‹</button>
+                <div id="price-cal-title"></div>
+                <button type="button" onclick="changePriceCalMonth(1)" aria-label="Mês seguinte">›</button>
+              </div>
+              <div class="price-cal-weekdays"><div class="price-cal-weekday">Dom</div><div class="price-cal-weekday">Seg</div><div class="price-cal-weekday">Ter</div><div class="price-cal-weekday">Qua</div><div class="price-cal-weekday">Qui</div><div class="price-cal-weekday">Sex</div><div class="price-cal-weekday">Sáb</div></div>
+              <div id="price-cal-grid" class="price-cal-grid"></div>
+              <div class="price-cal-legend">
+                <span><i class="lg-set"></i>Preço do calendário</span>
+                <span><i class="lg-fallback"></i>Época ou preço base</span>
+                <span><i class="lg-closed"></i>Reservas no site fechadas</span>
+                <span><i class="lg-dot"></i>Ocupado (site, Booking ou Airbnb)</span>
+              </div>
+            </div>
+            <div class="price-cal-side">
+              <div class="price-cal-quick">
+                <span>Selecionar neste mês:</span>
+                <button type="button" class="admin-action" onclick="selectPriceCalWeekdays([0,1,2,3,4,5,6])">Todas</button>
+                <button type="button" class="admin-action" onclick="selectPriceCalWeekdays([0,1,2,3,4])">Dom–Qui</button>
+                <button type="button" class="admin-action" onclick="selectPriceCalWeekdays([5,6])">Sex–Sáb</button>
+                <button type="button" class="admin-action" onclick="clearPriceCalSelection()">Limpar</button>
+              </div>
+              <div id="price-cal-selection" class="price-cal-selection"></div>
+              <div class="price-admin-fields">
+                <div class="form-field"><label for="price-cal-booking">Preço no Booking — 2 adultos (€)</label><input type="number" id="price-cal-booking" min="0" step="0.01" oninput="syncPriceCalInputs('booking')"></div>
+                <div class="form-field"><label for="price-cal-site">Preço no site — 2 adultos (€)</label><input type="number" id="price-cal-site" min="0" step="0.01" oninput="syncPriceCalInputs('site')"></div>
+              </div>
+              <p id="price-cal-preview" class="price-admin-help"></p>
+              <div class="price-cal-actions">
+                <button class="price-admin-btn" type="button" onclick="savePriceCalNights()">Aplicar às noites selecionadas</button>
+                <button class="price-admin-btn secondary" type="button" onclick="savePriceCalNights(true)">Remover preço</button>
+              </div>
+              <div class="price-cal-discount">
+                <div class="form-field"><label for="price-cal-discount">Desconto do site face ao Booking (%)</label><input type="number" id="price-cal-discount" min="0" max="90" step="0.5"></div>
+                <button class="price-admin-btn secondary" type="button" onclick="saveBookingDiscount()">Guardar</button>
+              </div>
+              <p class="price-admin-help">O desconto aplica-se aos preços que gravares depois de o mudar; os já gravados ficam como estão.</p>
+            </div>
+          </div>
+        </div>
         <div class="price-admin-grid">
           <div class="price-admin-card">
             <h4>Preço base e pessoas</h4>
@@ -336,5 +382,6 @@
 
 <script src="assets/js/common.js?v=__BUILD__"></script>
 <script src="assets/js/admin.js?v=__BUILD__"></script>
+<script src="assets/js/admin-price-calendar.js?v=__BUILD__"></script>
 </body>
 </html>

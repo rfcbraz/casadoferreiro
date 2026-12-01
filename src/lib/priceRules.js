@@ -14,8 +14,13 @@ function overlapping(checkIn, checkOut) {
   };
 }
 
+// Épocas/feriados e os preços do calendário (como regras 'NIGHT' de uma só noite)
 async function loadPriceRules(prisma, roomId, checkIn, checkOut) {
-  return prisma.priceRule.findMany({ where: { roomId, ...overlapping(checkIn, checkOut) } });
+  const [rules, nights] = await Promise.all([
+    prisma.priceRule.findMany({ where: { roomId, ...overlapping(checkIn, checkOut) } }),
+    prisma.nightPrice.findMany({ where: { roomId, date: { gte: utcDay(checkIn), lt: utcDay(checkOut) } } }),
+  ]);
+  return [...rules, ...nights.map(night => ({ kind: 'NIGHT', startDate: night.date, endDate: night.date, price: night.price }))];
 }
 
 // Promoções ativas da unidade ou de todas as unidades

@@ -35,6 +35,7 @@ model Room {
   reservations Reservation[]
   blockedDates BlockedDate[]
   priceRules   PriceRule[]
+  nightPrices  NightPrice[]
   promotions   Promotion[]
 }
 
@@ -102,6 +103,20 @@ model PriceRule {
 
   room   Room   @relation(fields: [roomId], references: [id], onDelete: Cascade)
   roomId String
+}
+
+// Preço de uma noite definido no calendário de preços (para a ocupação base da casa).
+// Tem prioridade sobre feriados, épocas e preço base.
+model NightPrice {
+  id        String   @id @default(uuid())
+  date      DateTime // a noite (meia-noite UTC)
+  price     Float
+  updatedAt DateTime @default(now()) @updatedAt
+
+  room   Room   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  roomId String
+
+  @@unique([roomId, date])
 }
 
 enum PriceRuleKind {

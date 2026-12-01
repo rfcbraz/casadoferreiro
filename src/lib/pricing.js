@@ -1,6 +1,7 @@
 // src/lib/pricing.js — cálculo do preço de uma estadia
 //
 // Preço de cada noite (por ordem de prioridade):
+//   0. Preço da noite no calendário de preços (NightPrice) → esse preço
 //   1. Feriado que inclua a noite → preço do feriado
 //   2. Época que inclua a noite → preço de fim de semana da época (noites de sexta e sábado) ou preço normal
 //   3. Preço base da unidade → preço de fim de semana da unidade ou preço por noite
@@ -56,6 +57,8 @@ function ruleLength(rule) {
 
 function nightlyRate(room, rules, date) {
   const weekend = isWeekendNight(date);
+  const night = findRule(rules, 'NIGHT', date);
+  if (night) return { price: night.price, source: 'NIGHT', ruleName: null, weekend };
   const holiday = findRule(rules, 'HOLIDAY', date);
   if (holiday) return { price: holiday.price, source: 'HOLIDAY', ruleName: holiday.name, weekend };
 

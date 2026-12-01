@@ -160,3 +160,42 @@ a.admin-close{display:block;text-align:center;text-decoration:none}
 .review-admin-reply textarea{min-height:60px}
 #admin-tab-reviews .admin-cards{grid-template-columns:repeat(3,1fr)}
 @media (max-width:860px){#admin-tab-reviews .admin-cards{grid-template-columns:1fr}}
+
+/* Calendário de preços */
+.price-cal-card{margin-bottom:1.5rem}
+.price-cal-layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:1.5rem;align-items:start}
+.price-cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem}
+.price-cal-nav button{background:none;border:1px solid var(--warm);color:var(--muted);width:32px;height:32px;cursor:pointer;border-radius:2px;font-size:1.1rem;line-height:1}
+.price-cal-nav div{font-family:'Cormorant Garamond',serif;font-size:1.2rem;color:var(--dark)}
+.price-cal-weekdays,.price-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.price-cal-weekday{text-align:center;font-size:.65rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:.3rem}
+.price-cal-day{position:relative;min-height:3.2rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;border-radius:2px;border:1px solid transparent;cursor:pointer;font-family:Jost,sans-serif;user-select:none}
+.price-cal-num{position:absolute;top:.2rem;left:.3rem;font-size:.62rem;color:var(--muted)}
+.price-cal-price{font-size:.82rem;font-weight:600;margin-top:.5rem}
+.price-cal-day.set{background:#eef6e9;color:#2f5a1d}
+.price-cal-day.fallback{background:#f4f1ec;color:#8a7f72}
+.price-cal-day.fallback .price-cal-price{font-weight:400;font-style:italic}
+.price-cal-day.closed{background-image:repeating-linear-gradient(45deg,transparent 0 5px,rgba(0,0,0,.06) 5px 10px)}
+.price-cal-day.past{background:transparent;color:#c9c2b8;cursor:default}
+.price-cal-day.selected{background:var(--accent);color:#fff}
+.price-cal-day.selected .price-cal-num{color:#fff}
+.price-cal-day.range-start{box-shadow:0 0 0 2px var(--dark) inset}
+.price-cal-dot{position:absolute;top:.3rem;right:.3rem;width:6px;height:6px;border-radius:50%;background:#dc2626}
+.price-cal-dot[data-kind="Booking.com"]{background:#33507a}
+.price-cal-dot[data-kind="Airbnb"]{background:#7c4dcc}
+.price-cal-dot[data-kind="Bloqueado"]{background:#5a1d1d}
+.price-cal-legend{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;margin-top:.8rem;font-size:.72rem;color:var(--muted)}
+.price-cal-legend span{display:flex;align-items:center;gap:.4rem}
+.price-cal-legend i{display:inline-block;width:10px;height:10px;border-radius:2px}
+.price-cal-legend .lg-set{background:#eef6e9;border:1px solid #b9d7a6}
+.price-cal-legend .lg-fallback{background:#f4f1ec;border:1px solid #ddd4c6}
+.price-cal-legend .lg-closed{background:repeating-linear-gradient(45deg,#f4f1ec 0 3px,#d6cfc4 3px 6px)}
+.price-cal-legend .lg-dot{width:6px;height:6px;border-radius:50%;background:#dc2626}
+.price-cal-side{display:flex;flex-direction:column;gap:.9rem}
+.price-cal-quick{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;font-size:.75rem;color:var(--muted)}
+.price-cal-selection{font-size:.85rem;color:var(--muted);background:var(--cream);border:1px solid var(--warm);border-radius:2px;padding:.75rem}
+.price-cal-actions{display:flex;flex-wrap:wrap;gap:.6rem}
+.price-cal-actions .price-admin-btn,.price-cal-discount .price-admin-btn{margin-top:0}
+.price-cal-discount{display:flex;align-items:flex-end;gap:.6rem;border-top:1px solid var(--warm);padding-top:.9rem}
+.price-cal-discount .form-field{flex:1}
+@media (max-width:900px){.price-cal-layout{grid-template-columns:1fr}}
