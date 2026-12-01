@@ -157,11 +157,11 @@ router.put('/:id/night-prices', requireAuth, async (req, res, next) => {
     }
     const value = Math.round(Number(price) * 100) / 100;
     if (!(value > 0) || value > 100000) return res.status(400).json({ error: 'Indique um preço válido.' });
-    await prisma.$transaction(days.map(date => prisma.nightPrice.upsert({
-      where: { roomId_date: { roomId: room.id, date } },
-      update: { price: value },
-      create: { roomId: room.id, date, price: value },
-    })));
+    // Duas operações para qualquer número de noites (gravar uma a uma excedia o tempo da transação)
+    await prisma.$transaction([
+      prisma.nightPrice.deleteMany({ where: { roomId: room.id, date: { in: days } } }),
+      prisma.nightPrice.createMany({ data: days.map(date => ({ roomId: room.id, date, price: value })) }),
+    ]);
     res.json({ saved: days.length, price: value });
   } catch (err) { next(err); }
 });
